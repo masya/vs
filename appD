@@ -1,1 +1,167 @@
-#Code
+#include <iostream>
+using namespace std;
+
+const int N = 20;      // Всего ячеек памяти
+const int BLOCK = 5;   // Размер одного набора (4 набора по 5 ячеек)
+const int MAX = 20;    // Максимум сегментов
+
+int mem[N];            // Память: -1 = свободно, иначе ID сегмента
+int id[MAX];           // ID сегмента (-1 = удален)
+int a[MAX];            // Начало сегмента
+int b[MAX];            // Конец сегмента
+int cnt = 0;           // Количество записей
+
+// 1. Зарезервировать сегмент
+void Reserve(int newId, int len) {
+    int freeLen = 0, start = -1;
+    for (int i = 0; i < N; i++) {
+        if (mem[i] == -1) {
+            freeLen++;
+            if (freeLen == len) {
+                start = i - len + 1;
+                break;
+            }
+        }
+        else {
+            freeLen = 0;
+        }
+    }
+
+    if (start == -1) {
+        cout << "Нет места!\n";
+        return;
+    }
+
+    for (int i = start; i < start + len; i++) mem[i] = newId;
+
+    id[cnt] = newId;
+    a[cnt] = start;
+    b[cnt] = start + len - 1;
+    cnt++;
+
+    cout << "Адрес: " << start << "\n";
+}
+
+// 2. Освободить сегмент
+void Free(int delId) {
+    for (int i = 0; i < cnt; i++) {
+        if (id[i] == delId) {
+            for (int j = a[i]; j <= b[i]; j++) mem[j] = -1;
+            id[i] = -1; // Помечаем как удаленный
+            cout << "Освобожден\n";
+            return;
+        }
+    }
+    cout << "Не найден\n";
+}
+
+// 3. Проверка пересечения (a1 < a2 < b1 < b2)
+void CheckOverlap(int id1, int id2) {
+    int i1 = -1, i2 = -1;
+    for (int i = 0; i < cnt; i++) {
+        if (id[i] == id1) i1 = i;
+        if (id[i] == id2) i2 = i;
+    }
+    if (i1 == -1 || i2 == -1) {
+        cout << "Не найден\n";
+        return;
+    }
+    if ((a[i1] < a[i2] && a[i2] < b[i1] && b[i1] < b[i2]) ||
+        (a[i2] < a[i1] && a[i1] < b[i2] && b[i2] < b[i1]))
+        cout << "Пересекаются\n";
+    else
+        cout << "Не пересекаются\n";
+}
+
+// 4. Сортировка вставками и подсчет внутренних участков
+void countInner(int mode) {
+    int idx[MAX], n = 0;
+    for (int i = 0; i < cnt; i++) {
+        if (id[i] != -1) idx[n++] = i; // Берем только активные
+    }
+
+    // Сортировка вставками по началу (a)
+    for (int i = 1; i < n; i++) {
+        int key = idx[i];
+        int j = i - 1;
+        while (j >= 0 && (a[idx[j]] > a[key] || (a[idx[j]] == a[key] && b[idx[j]] < b[key]))) {
+            idx[j + 1] = idx[j];
+            j--;
+        }
+        idx[j + 1] = key;
+    }
+
+    // Подсчет вложенных для каждого сегмента
+    for (int i = 0; i < n; i++) {
+        int inner = 0;
+        int a1 = a[idx[i]], b1 = b[idx[i]];
+
+        for (int j = i + 1; j < n; j++) {
+            int a2 = a[idx[j]], b2 = b[idx[j]];
+            if (a2 > b1) break;
+
+            if (mode == 1 && a1 < a2 && b2 < b1) inner++;   // Разные границы
+            if (mode == 2 && a1 <= a2 && b2 <= b1) inner++; // Границы могут совпадать
+        }
+        cout << "ID " << id[idx[i]] << " [" << a1 << ";" << b1 << "] -> внутри: " << inner << "\n";
+    }
+}
+
+// Показать память и наборы сегментов
+void show() {
+    for (int k = 0; k < N / BLOCK; k++) {
+        int busy = 0;
+        for (int i = k * BLOCK; i < (k + 1) * BLOCK; i++) {
+            if (mem[i] != -1) busy = 1;
+        }
+        cout << "Набор " << k << (busy ? " [ЗАНЯТ]: " : " [СВОБОДЕН]: ");
+        for (int i = k * BLOCK; i < (k + 1) * BLOCK; i++) {
+            if (mem[i] == -1) cout << ". ";
+            else cout << mem[i] << " ";
+        }
+        cout << "\n";
+    }
+}
+
+int main() {
+    setlocale(LC_ALL, "Russian");
+    for (int i = 0; i < N; i++) mem[i] = -1;
+
+    int cmd;
+    while (true) {
+        cout << "\n1-Reserve 2-Free 3-Overlap 4-Внутренние 5-Тест 6-Память 0-Выход: ";
+        cin >> cmd;
+        if (cmd == 0) break;
+
+        if (cmd == 1) {
+            int x, len;
+            cin >> x >> len;
+            Reserve(x, len);
+        }
+        else if (cmd == 2) {
+            int x;
+            cin >> x;
+            Free(x);
+        }
+        else if (cmd == 3) {
+            int x, y;
+            cin >> x >> y;
+            CheckOverlap(x, y);
+        }
+        else if (cmd == 4) {
+            int m;
+            cout << "Режим (1-строгий, 2-общий): ";
+            cin >> m;
+            countInner(m);
+        }
+        else if (cmd == 5) {
+            // Ручной ввод отрезка (ID, начало, конец) для проверки вложенности
+            cin >> id[cnt] >> a[cnt] >> b[cnt];
+            cnt++;
+        }
+        else if (cmd == 6) {
+            show();
+        }
+    }
+    return 0;
+}
